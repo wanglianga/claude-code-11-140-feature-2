@@ -10,7 +10,7 @@
 // canvas click add, undo/redo, section raster, IndexedDB persistence across
 // reload, and the in-app 128 benchmark run. Screenshots land in verification/.
 
-import { mkdirSync, existsSync } from 'node:fs';
+import { mkdirSync, existsSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -36,16 +36,43 @@ function check(name, cond, extra = '') {
   if (!cond) process.exitCode = 1;
 }
 
-const HEADLESS_SHELL = '/tmp/chs/chrome-linux/headless_shell';
-const FULL_CHROME = '/home/node/.cache/ms-playwright/chromium-1148/chrome-linux/chrome';
-const executablePath = existsSync(HEADLESS_SHELL)
-  ? HEADLESS_SHELL
-  : existsSync(FULL_CHROME)
-    ? FULL_CHROME
-    : undefined;
+// Screenshots are artifacts, not assertions: generous timeout, never fatal.
+async function shot(name) {
+  try {
+    await page.screenshot({ path: join(shotDir, name), timeout: 90000 });
+  } catch (e) {
+    console.log(`WARN  screenshot ${name} failed: ${String(e).slice(0, 120)}`);
+  }
+}
+
+// Discover a usable Chromium: prefer headless shells (fewer system deps),
+// then full chrome builds, then the bundled default.
+function findExecutable() {
+  const shells = ['/tmp/chs/chrome-linux/headless_shell'];
+  const full = [];
+  const cache = '/home/node/.cache/ms-playwright';
+  try {
+    for (const dir of readdirSync(cache)) {
+      shells.push(join(cache, dir, 'chrome-headless-shell-linux64', 'chrome-headless-shell'));
+      shells.push(join(cache, dir, 'chrome-headless-shell-linux64', 'headless_shell'));
+      full.push(join(cache, dir, 'chrome-linux', 'chrome'));
+      full.push(join(cache, dir, 'chrome-linux64', 'chrome'));
+    }
+  } catch {
+    /* cache absent */
+  }
+  return [...shells, ...full].find((p) => existsSync(p));
+}
+const executablePath = findExecutable();
+// Locally extracted Chromium runtime libraries (no root in this container).
+const LOCAL_LIBS = '/tmp/chromium-libs/usr/lib/x86_64-linux-gnu';
+const launchEnv = existsSync(LOCAL_LIBS)
+  ? { ...process.env, LD_LIBRARY_PATH: `${LOCAL_LIBS}:${process.env.LD_LIBRARY_PATH ?? ''}` }
+  : process.env;
 const browser = await chromium.launch({
   headless: true,
   executablePath,
+  env: launchEnv,
   args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--disable-dev-shm-usage', '--disable-background-networking'],
 });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -73,7 +100,7 @@ try {
   });
   check('WebGL context active', typeof glVersion === 'string' && /WebGL/.test(glVersion ?? ''), glVersion ?? 'null');
 
-  await page.screenshot({ path: join(shotDir, '01-initial-tunnel.png') });
+  await shot('01-initial-tunnel.png');
 
   // ---- click the centre of the 3D view: default tool is addCell ----
   const canvas = page.locator('.viewport-canvas').first();
@@ -93,7 +120,7 @@ try {
   check('one atomic add entry in history', histCount === 1, `items=${histCount}`);
   const firstLabel = await page.locator('.history-item .history-label').first().textContent();
   check('entry is 单格添加', (firstLabel ?? '').includes('单格添加'), firstLabel ?? '');
-  await page.screenshot({ path: join(shotDir, '02-history-add.png') });
+  await shot('02-history-add.png');
 
   // ---- undo / redo restores materials and selection ----
   await page.keyboard.press('Control+z');
@@ -121,7 +148,7 @@ try {
     return { w: c.width, h: c.height, colored };
   });
   check('section raster has real material pixels', !!section && section.colored > 2000, JSON.stringify(section));
-  await page.screenshot({ path: join(shotDir, '03-section.png') });
+  await shot('03-section.png');
 
   // Hover the section and read the coordinate readout.
   const secBox = await page.locator('.section-canvas').boundingBox();
@@ -179,7 +206,7 @@ try {
     occupiedText?.replace(/[,\s]/g, '') === '360486',
     occupiedText ?? '',
   );
-  await page.screenshot({ path: join(shotDir, '04-reloaded-stats.png') });
+  await shot('04-reloaded-stats.png');
 
   // ---- in-app 128 benchmark ----
   await page.locator('.right-tabs .rtab').nth(0).click();
@@ -193,7 +220,7 @@ try {
   check('benchmark report rendered', (reportText ?? '').includes('128') && (reportText ?? '').includes('checksum'), (reportText ?? '').slice(0, 120));
   check('benchmark includes box phase faces 24576', (reportText ?? '').includes('faces=24576'));
   check('benchmark records boundary stroke OOB', /oob=[1-9]/.test(reportText ?? ''));
-  await page.screenshot({ path: join(shotDir, '05-benchmark.png') });
+  await shot('05-benchmark.png');
   await page.locator('.modal-close').first().click();
   await page.waitForTimeout(300);
 
@@ -203,11 +230,102 @@ try {
   const projectItems = await page.locator('.project-item').count();
   check('project library lists IndexedDB projects', projectItems >= 2, `items=${projectItems}`);
   await page.locator('.modal-close').first().click();
+  await page.waitForTimeout(300);
+
+  // ================================================================
+  // surface-mesh delivery centre: export pair -> re-import -> verify
+  // ================================================================
+  await page.getByRole('button', { name: '网格交付' }).click();
+  await page.waitForSelector('.deliver-export', { timeout: 10000 });
+  await page.waitForTimeout(800);
+
+  // Export tab shows real stats for the live (benchmark) volume.
+  const exportStats = await page.locator('.deliver-export').textContent();
+  check('export tab shows unit-face count', /单位露面/.test(exportStats ?? '') && /交付面片/.test(exportStats ?? ''));
+  check('export tab lists topological properties', /非流形边/.test(exportStats ?? '') && /连通组件/.test(exportStats ?? ''));
+
+  // Switch to unit mode: the delivered face count must jump to the raw count.
+  await page.locator('.mode-radio', { hasText: '单位露面' }).click();
+  await page.waitForTimeout(600);
+  const unitStats = await page.locator('.deliver-export').textContent();
+  const mUnit = /交付面片（单位四边形）/.test(unitStats ?? '');
+  check('unit mode relabels delivered faces', mUnit);
+
+  // Scenario demo: 16^3 box -> checker -> hole -> edge-touch box.
+  await page.getByRole('button', { name: /运行交付场景演示/ }).click();
+  await page.waitForSelector('.deliver-scenario', { timeout: 60000 });
+  const scenarioText = await page.locator('.deliver-scenario').textContent();
+  check('scenario reports 1536 unit faces / 6 merged', (scenarioText ?? '').includes('单位露面 1536') && (scenarioText ?? '').includes('合并矩形 6'));
+  check('scenario reports non-manifold edge-touch', /非流形边 8/.test(scenarioText ?? ''));
+  await shot('07-delivery-scenario.png');
+
+  // Download the companion pair (merged mode, real bytes).
+  await page.locator('.mode-radio', { hasText: '矩形合并' }).click();
+  await page.waitForTimeout(600);
+  const downloads = [];
+  page.on('download', (d) => downloads.push(d));
+  await page.getByRole('button', { name: /下载配套 OBJ/ }).click();
+  await page.waitForTimeout(2000);
+  check('exactly two companion files downloaded', downloads.length === 2, `got ${downloads.length}`);
+  const saved = {};
+  for (const d of downloads) {
+    const name = d.suggestedFilename();
+    const target = join('/tmp', `smoke-${name}`);
+    await d.saveAs(target);
+    if (name.endsWith('.surface.obj')) saved.obj = target;
+    if (name.endsWith('.surface.map.json')) saved.map = target;
+  }
+  check('pair names are .surface.obj + .surface.map.json', !!saved.obj && !!saved.map, JSON.stringify(saved));
+
+  // Import checker: re-read the actual files, verify, show 当前稿 badge.
+  await page.locator('.deliver-tabs .rtab').nth(1).click();
+  await page.waitForTimeout(400);
+  await page.locator('.file-pick').nth(0).locator('input[type=file]').setInputFiles(saved.obj);
+  await page.locator('.file-pick').nth(1).locator('input[type=file]').setInputFiles(saved.map);
+  await page.getByRole('button', { name: '重读文件并检查' }).click();
+  await page.waitForSelector('.deliver-status', { timeout: 30000 });
+  await page.waitForTimeout(600);
+  const status1 = await page.locator('.deliver-status').textContent();
+  check('re-read pair verifies clean', (status1 ?? '').includes('配套核验通过'), (status1 ?? '').slice(0, 120));
+  check('badge shows 当前稿', (status1 ?? '').includes('当前稿'));
+  check('live diff matches current volume', (status1 ?? '').includes('逐单位面一致'));
+
+  // Click the preview canvas: a face is picked from the PARSED file bytes.
+  const previewBox = await page.locator('.preview-canvas').boundingBox();
+  check('preview canvas has size', !!previewBox && previewBox.width > 200 && previewBox.height > 200);
+  if (previewBox) {
+    await page.mouse.click(previewBox.x + previewBox.width / 2, previewBox.y + previewBox.height / 2);
+    await page.waitForTimeout(500);
+    const detail = await page.locator('.face-detail').textContent();
+    check('preview click resolves face + source cell', /面 #\d+/.test(detail ?? '') && /源格/.test(detail ?? ''), (detail ?? '').replace(/\s+/g, ' ').slice(0, 140));
+  }
+  await shot('08-delivery-import.png');
+
+  // Edit the source volume, then re-import the same pair: it must flip to 历史稿.
+  await page.locator('.modal-close').first().click();
+  await page.waitForTimeout(400);
+  const mainCanvas = await page.locator('.viewport-canvas').boundingBox();
+  await page.mouse.click(mainCanvas.x + mainCanvas.width / 2, mainCanvas.y + mainCanvas.height / 2);
+  await page.waitForTimeout(600);
+  await page.getByRole('button', { name: '网格交付' }).click();
+  await page.waitForTimeout(500);
+  await page.locator('.deliver-tabs .rtab').nth(1).click();
+  await page.waitForTimeout(300);
+  await page.locator('.file-pick').nth(0).locator('input[type=file]').setInputFiles(saved.obj);
+  await page.locator('.file-pick').nth(1).locator('input[type=file]').setInputFiles(saved.map);
+  await page.getByRole('button', { name: '重读文件并检查' }).click();
+  await page.waitForSelector('.deliver-status', { timeout: 30000 });
+  await page.waitForTimeout(600);
+  const status2 = await page.locator('.deliver-status').textContent();
+  check('after source edit the imported pair is 历史稿', (status2 ?? '').includes('历史稿'), (status2 ?? '').slice(0, 140));
+  check('historical pair still internally consistent', (status2 ?? '').includes('配套核验通过'));
+  await shot('09-delivery-historical.png');
+  await page.locator('.modal-close').first().click();
 } catch (e) {
   errors.push(`smoke exception: ${e && e.stack ? e.stack : String(e)}`);
   process.exitCode = 1;
 } finally {
-  await page.screenshot({ path: join(shotDir, '06-final.png') }).catch(() => undefined);
+  await shot('06-final.png');
   await browser.close();
 }
 

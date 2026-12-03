@@ -1,0 +1,241 @@
+{
+  "format": "voxel-surface-mapping",
+  "formatVersion": 1,
+  "exportId": "sample-box16-merged",
+  "exportedAt": "2026-12-03T00:00:00.000Z",
+  "mode": "merged",
+  "source": {
+    "projectId": "sample-box16",
+    "projectName": "样例16盒",
+    "revision": 0,
+    "domainSize": 32,
+    "coordinateOrigin": [
+      -16,
+      -16,
+      -16
+    ],
+    "volumeChecksum": 1875881413,
+    "occupiedCells": 4096
+  },
+  "materials": [
+    {
+      "id": 1,
+      "name": "石砖",
+      "rgb": [
+        128,
+        134,
+        148
+      ]
+    },
+    {
+      "id": 2,
+      "name": "深岩",
+      "rgb": [
+        74,
+        80,
+        96
+      ]
+    },
+    {
+      "id": 3,
+      "name": "橡木",
+      "rgb": [
+        166,
+        112,
+        64
+      ]
+    },
+    {
+      "id": 4,
+      "name": "木板",
+      "rgb": [
+        201,
+        154,
+        96
+      ]
+    },
+    {
+      "id": 5,
+      "name": "草皮",
+      "rgb": [
+        96,
+        178,
+        84
+      ]
+    },
+    {
+      "id": 6,
+      "name": "树叶",
+      "rgb": [
+        52,
+        120,
+        64
+      ]
+    },
+    {
+      "id": 7,
+      "name": "水体",
+      "rgb": [
+        64,
+        140,
+        220
+      ]
+    },
+    {
+      "id": 8,
+      "name": "砖红",
+      "rgb": [
+        196,
+        78,
+        64
+      ]
+    },
+    {
+      "id": 9,
+      "name": "金块",
+      "rgb": [
+        232,
+        196,
+        72
+      ]
+    },
+    {
+      "id": 10,
+      "name": "雪白",
+      "rgb": [
+        236,
+        238,
+        244
+      ]
+    },
+    {
+      "id": 11,
+      "name": "紫晶",
+      "rgb": [
+        150,
+        96,
+        210
+      ]
+    },
+    {
+      "id": 12,
+      "name": "炭黑",
+      "rgb": [
+        38,
+        42,
+        52
+      ]
+    }
+  ],
+  "stats": {
+    "unitFaceCount": 1536,
+    "faceCount": 6,
+    "vertexCount": 8,
+    "probes": 3072,
+    "candidateCells": 3072,
+    "buildMs": 0.5,
+    "mergeMs": 1.186,
+    "objBytes": 633,
+    "mappingBytes": 4031
+  },
+  "properties": {
+    "boundaryKind": "solid-geometry-boundary",
+    "components": 1,
+    "edgeTotal": 12,
+    "boundaryEdges": 0,
+    "nonManifoldEdges": 0,
+    "coplanarSeamEdges": 0,
+    "declarations": [
+      "本交付是实体几何边界面（surface boundary），不是可打印实体认证；仅边/角相触的格体会产生非流形边或顶点分裂，文件如实保留，绝不焊接为另一实体。",
+      "矩形合并只改变分段方式，不改变几何边界；相邻共面矩形之间（以及单位露面模式的全部内部边）存在几何共线分段，见 coplanarSeamEdges 计数。",
+      "不声明可直接 3D 打印；连通组件数、非流形边数见 properties，需下游自行评估。",
+      "导出冻结体积与材料表：之后的改色/挖孔只影响下一稿；源校验和变化后，本网格及其导入结果标记为历史稿。"
+    ]
+  },
+  "faces": [
+    {
+      "f": 1,
+      "mat": 1,
+      "axis": 0,
+      "sign": 1,
+      "plane": 8,
+      "rect": [
+        -8,
+        -8,
+        8,
+        8
+      ],
+      "units": 256
+    },
+    {
+      "f": 2,
+      "mat": 1,
+      "axis": 0,
+      "sign": -1,
+      "plane": -8,
+      "rect": [
+        -8,
+        -8,
+        8,
+        8
+      ],
+      "units": 256
+    },
+    {
+      "f": 3,
+      "mat": 1,
+      "axis": 1,
+      "sign": 1,
+      "plane": 8,
+      "rect": [
+        -8,
+        -8,
+        8,
+        8
+      ],
+      "units": 256
+    },
+    {
+      "f": 4,
+      "mat": 1,
+      "axis": 1,
+      "sign": -1,
+      "plane": -8,
+      "rect": [
+        -8,
+        -8,
+        8,
+        8
+      ],
+      "units": 256
+    },
+    {
+      "f": 5,
+      "mat": 1,
+      "axis": 2,
+      "sign": 1,
+      "plane": 8,
+      "rect": [
+        -8,
+        -8,
+        8,
+        8
+      ],
+      "units": 256
+    },
+    {
+      "f": 6,
+      "mat": 1,
+      "axis": 2,
+      "sign": -1,
+      "plane": -8,
+      "rect": [
+        -8,
+        -8,
+        8,
+        8
+      ],
+      "units": 256
+    }
+  ]
+}

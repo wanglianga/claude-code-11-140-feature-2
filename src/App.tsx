@@ -25,9 +25,10 @@ import { Viewport, type GeometryStatsInfo } from './ui/Viewport';
 import { SectionPanel } from './ui/SectionPanel';
 import { HistoryPanel, StatsPanel } from './ui/Panels';
 import { BenchModal, HelpModal, ProjectsModal, ToastStack, type ToastItem } from './ui/Overlays';
+import { MeshDeliveryModal } from './ui/MeshDelivery';
 
 type RightTab = 'section' | 'history' | 'stats';
-type ModalKind = 'projects' | 'bench' | 'help' | null;
+type ModalKind = 'projects' | 'bench' | 'help' | 'deliver' | null;
 
 const TOOL_KEY_MAP: Record<string, ToolId> = {
   v: 'view',
@@ -381,6 +382,9 @@ export function App() {
           <button className="top-btn" onClick={exportDoc}>
             导出 JSON
           </button>
+          <button className="top-btn" onClick={() => setModal('deliver')} title="体素表面网格交付：OBJ + 独立映射 JSON 导出与导入检查">
+            网格交付
+          </button>
           <button className="top-btn primary" onClick={() => void saveNow()}>
             保存
           </button>
@@ -486,6 +490,12 @@ export function App() {
         progress={benchProgress}
         report={benchReport}
         onClose={() => setModal(null)}
+      />
+      <MeshDeliveryModal
+        open={modal === 'deliver'}
+        controller={controller}
+        onClose={() => setModal(null)}
+        onToast={pushToast}
       />
       <HelpModal open={modal === 'help'} onClose={() => setModal(null)} />
     </div>

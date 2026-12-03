@@ -114,6 +114,19 @@ export function downloadProjectJson(doc: ProjectDoc): void {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
+/** Download arbitrary text content as a file (surface OBJ / mapping JSON). */
+export function downloadTextFile(filename: string, text: string, mime: string): void {
+  const blob = new Blob([text], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
 /** Read a File into parsed unknown JSON (validation happens in core). */
 export function readJsonFile(file: File): Promise<unknown> {
   return new Promise((resolve, reject) => {

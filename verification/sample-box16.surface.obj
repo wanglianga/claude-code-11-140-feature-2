@@ -1,0 +1,34 @@
+# voxel-tunnel-studio surface mesh delivery
+# format: voxel-surface-obj/1
+# project: 样例16盒
+# projectId: sample-box16
+# exportId: sample-box16-merged
+# sourceRevision: 0
+# sourceChecksum: 1875881413
+# mode: merged
+# domainSize: 32
+# unitFaces: 1536
+# faces: 6
+# companion mapping (per-face source cells): 样例16盒.surface.map.json
+o voxel_surface
+v 8 -8 -8
+v 8 8 -8
+v 8 8 8
+v 8 -8 8
+v -8 -8 -8
+v -8 -8 8
+v -8 8 8
+v -8 8 -8
+vn 1 0 0
+vn -1 0 0
+vn 0 1 0
+vn 0 -1 0
+vn 0 0 1
+vn 0 0 -1
+usemtl mat_1
+f 1//1 2//1 3//1 4//1
+f 5//2 6//2 7//2 8//2
+f 8//3 7//3 3//3 2//3
+f 5//4 1//4 4//4 6//4
+f 6//5 4//5 3//5 7//5
+f 5//6 8//6 2//6 1//6
